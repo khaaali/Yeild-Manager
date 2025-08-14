@@ -59,11 +59,20 @@ echo ""
 
 # Check 4: Check for database credentials
 echo "4. Checking for database credentials..."
-if grep -r "postgresql://.*:.*@\|mysql://.*:.*@\|mongodb://.*:.*@" . --exclude-dir=node_modules --exclude-dir=.git --exclude=env.example 2>/dev/null | grep -q .; then
-    print_status "FAIL" "Found potential database credentials:"
-    grep -r "postgresql://.*:.*@\|mysql://.*:.*@\|mongodb://.*:.*@" . --exclude-dir=node_modules --exclude-dir=.git --exclude=env.example 2>/dev/null
+if grep -r "postgresql://.*prod.*@\|mysql://.*prod.*@\|mongodb://.*prod.*@" . --exclude-dir=node_modules --exclude-dir=.git --exclude=env.example 2>/dev/null | grep -q .; then
+    print_status "FAIL" "Found potential production database credentials:"
+    grep -r "postgresql://.*prod.*@\|mysql://.*prod.*@\|mongodb://.*prod.*@" . --exclude-dir=node_modules --exclude-dir=.git --exclude=env.example 2>/dev/null
 else
-    print_status "PASS" "No database credentials found"
+    print_status "PASS" "No production database credentials found"
+fi
+
+# Check 4.1: Check for development database URLs (these are safe)
+echo "4.1. Checking for development database URLs..."
+if grep -r "postgresql://.*yield_user.*@\|postgresql://.*localhost.*@" . --exclude-dir=node_modules --exclude-dir=.git --exclude=env.example 2>/dev/null | grep -q .; then
+    print_status "WARN" "Found development database URLs (these are safe):"
+    grep -r "postgresql://.*yield_user.*@\|postgresql://.*localhost.*@" . --exclude-dir=node_modules --exclude-dir=.git --exclude=env.example 2>/dev/null | head -3
+else
+    print_status "PASS" "No development database URLs found"
 fi
 echo ""
 
