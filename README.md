@@ -114,14 +114,14 @@ A comprehensive DeFi application for managing liquidity provider positions on th
 Create a `.env` file in the root directory:
 
 ```env
-# Database
+# Database (Development - use strong passwords in production)
 DATABASE_URL="postgresql://yield_user:yield_password@localhost:5432/yield_manager"
 REDIS_URL="redis://localhost:6379"
 
-# JWT
+# JWT (Change this in production!)
 JWT_SECRET="your-super-secret-jwt-key"
 
-# External APIs
+# External APIs (Replace with your actual API keys)
 COMPASS_LABS_API_KEY="your-compass-labs-api-key"
 AERODROME_API_URL="https://api.aerodrome.finance"
 BASE_RPC_URL="https://mainnet.base.org"
@@ -129,11 +129,13 @@ BASE_RPC_URL="https://mainnet.base.org"
 # Frontend
 FRONTEND_URL="http://localhost:3000"
 
-# Smart Contract Addresses
+# Smart Contract Addresses (Public Base Network - Safe to commit)
 EURC_ADDRESS="0x1aBaEA1f7C830bD89Acc67eC4b516f9B288A4a85"
 USDC_ADDRESS="0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
 AERODROME_ROUTER="0x420DD381b31aEf6683db6B902084cB0FFECe40Da"
 ```
+
+**⚠️ Security Note**: The `.env` file is excluded from Git. Never commit real API keys or secrets. Use the `env.example` file as a template.
 
 ## 📁 Project Structure
 

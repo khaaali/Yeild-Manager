@@ -25,7 +25,8 @@
     "docker:up": "docker-compose up -d",
     "docker:down": "docker-compose down",
     "setup": "npm install && npm run setup:db",
-    "setup:db": "cd backend && npm run db:migrate && npm run db:seed"
+    "setup:db": "cd backend && npm run db:migrate && npm run db:seed",
+    "security:check": "./scripts/security-check.sh"
   },
   "devDependencies": {
     "concurrently": "^8.2.2",
