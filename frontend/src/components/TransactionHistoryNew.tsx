@@ -718,13 +718,6 @@ export const TransactionHistoryNew: React.FC<TransactionHistoryNewProps> = ({ on
       setTransactions(uniqueTransactions);
       setFilteredOutTransactions(uniqueFilteredOutTransactions);
 
-      // If no transactions found, show a helpful message
-      if (uniqueTransactions.length === 0 && allRawTransactions.length > 0) {
-        onNotification('info', 'No valid transactions found after filtering suspicious ones');
-      } else if (uniqueTransactions.length === 0 && allRawTransactions.length === 0) {
-        onNotification('info', 'No transactions found for this address on Base network');
-      }
-
       // Update stats
       setStats({
         total: uniqueTransactions.length,
@@ -734,21 +727,34 @@ export const TransactionHistoryNew: React.FC<TransactionHistoryNewProps> = ({ on
         contracts: uniqueTransactions.filter(tx => tx.type === 'contract').length
       });
 
-      const message = stats.filtered > 0 
-        ? `Loaded ${uniqueTransactions.length} valid transactions and ${stats.filtered} filtered out suspicious ones`
-        : `Loaded ${uniqueTransactions.length} transactions`;
+      // Determine notification message based on results
+      let notificationType: 'success' | 'info' = 'success';
+      let message: string;
+
+      if (uniqueTransactions.length === 0 && allRawTransactions.length > 0) {
+        notificationType = 'info';
+        message = 'No valid transactions found after filtering suspicious ones';
+      } else if (uniqueTransactions.length === 0 && allRawTransactions.length === 0) {
+        notificationType = 'info';
+        message = 'No transactions found for this address on Base network';
+      } else {
+        // Show success message with transaction count
+        const baseMessage = stats.filtered > 0 
+          ? `Loaded ${uniqueTransactions.length} valid transactions and ${stats.filtered} filtered out suspicious ones`
+          : `Loaded ${uniqueTransactions.length} transactions`;
+        
+        // Add API status to message if some APIs failed
+        const apiStatus = [];
+        if (!ethValid) apiStatus.push('ETH API failed');
+        if (!tokenValid) apiStatus.push('Token API failed');
+        if (!contractValid) apiStatus.push('Contract API failed');
+        
+        message = apiStatus.length > 0 
+          ? `${baseMessage} (${apiStatus.join(', ')})`
+          : baseMessage;
+      }
       
-      // Add API status to message if some APIs failed
-      const apiStatus = [];
-      if (!ethValid) apiStatus.push('ETH API failed');
-      if (!tokenValid) apiStatus.push('Token API failed');
-      if (!contractValid) apiStatus.push('Contract API failed');
-      
-      const finalMessage = apiStatus.length > 0 
-        ? `${message} (${apiStatus.join(', ')})`
-        : message;
-      
-      onNotification('success', finalMessage);
+      onNotification(notificationType, message);
 
     } catch (error) {
       onNotification('error', 'Failed to fetch transactions. Please try again.');
@@ -918,282 +924,244 @@ export const TransactionHistoryNew: React.FC<TransactionHistoryNewProps> = ({ on
           <p className="text-gray-600">Your complete transaction history on Base network</p>
         </div>
 
-                {/* Gas Price Card - Full Width */}
-        <div className="bg-white rounded-lg shadow p-6 hover:shadow-md transition-shadow group mb-6">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center">
-              <div className="flex-shrink-0">
-                <div className="w-12 h-12 bg-yellow-500 rounded-lg flex items-center justify-center">
-                  <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                  </svg>
-                </div>
+                        {/* Base Network Dashboard */}
+        <div className="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden mb-6 group">
+          {/* Header */}
+          <div className="bg-gradient-to-r from-blue-600 to-purple-600 px-6 py-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center">
+                <div className="w-3 h-3 bg-green-400 rounded-full mr-3 animate-pulse"></div>
+                <h3 className="text-lg font-bold text-white">Base Network Dashboard</h3>
               </div>
-              <div className="ml-4">
-                <h3 className="text-lg font-semibold text-gray-900">Current Gas Price</h3>
-                <p className="text-sm text-gray-500">Base Network</p>
-              </div>
-            </div>
-            <button
-              onClick={async () => {
-                if (isRefreshingGas) return;
-                
-                setIsRefreshingGas(true);
-                
-                try {
-                  console.log('🔄 Refresh - Using current ETH price:', ethPrice);
-                  console.log('🔄 Refresh - Attempting to fetch gas prices from Alchemy for Base network...');
-                  
-                  const gasResponse = await fetch(`${API_CONFIG.ALCHEMY_API_URL}/${API_CONFIG.ALCHEMY_API_KEY}`, {
-                    method: 'POST',
-                    headers: {
-                      'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                      jsonrpc: '2.0',
-                      id: 1,
-                      method: 'eth_gasPrice',
-                      params: []
-                    })
-                  });
-                  
-                  console.log('🔄 Refresh - Gas API Response Status:', gasResponse.status, gasResponse.statusText);
-                  
-                  if (gasResponse.ok) {
-                    const gasData = await gasResponse.json();
-                    console.log('🔄 Refresh - Raw Gas API Response:', gasData);
-                    
-                    if (gasData.result) {
-                      console.log('🔄 Refresh - Alchemy Gas API Success - Raw Result:', gasData.result);
-                      
-                      // Alchemy returns gas price in hex format, convert to decimal
-                      const gasPriceHex = gasData.result;
-                      const gasPriceWei = parseInt(gasPriceHex, 16);
-                      const gasPriceGwei = gasPriceWei / 1e9; // Convert from Wei to Gwei
-                      
-                      console.log('🔄 Refresh - Alchemy Gas Price Conversion:', {
-                        hex: gasPriceHex,
-                        wei: gasPriceWei,
-                        gwei: gasPriceGwei
-                      });
-                      
-                      // Use the same gas price for all tiers (Alchemy provides current gas price)
-                      const slowGasPrice = gasPriceGwei * 0.8; // 20% lower for slow
-                      const standardGasPrice = gasPriceGwei; // Current gas price for standard
-                      const fastGasPrice = gasPriceGwei * 1.2; // 20% higher for fast
-                      
-                      console.log('🔄 Refresh - Parsed Gas Prices (Gwei):', {
-                        slow: slowGasPrice,
-                        standard: standardGasPrice,
-                        fast: fastGasPrice
-                      });
-                      
-                      // Calculate USD costs for each gas price (assuming 21,000 gas for standard transaction)
-                      // Convert Gwei to USD: (gwei * 1e-9) * ethPrice * gasLimit
-                      const slowGasUSD = (slowGasPrice * 1e-9 * ethPrice * 21000);
-                      const standardGasUSD = (standardGasPrice * 1e-9 * ethPrice * 21000);
-                      const fastGasUSD = (fastGasPrice * 1e-9 * ethPrice * 21000);
-                      
-                      console.log('🔄 Refresh - Calculated USD Costs:', {
-                        slow: slowGasUSD,
-                        standard: standardGasUSD,
-                        fast: fastGasUSD,
-                        ethPrice: ethPrice,
-                        gasLimit: 21000
-                      });
-                      
-                      setGasPrice({
-                        gwei: standardGasPrice,
-                        usd: standardGasUSD
-                      });
-                      setLastUpdated(new Date());
-                      
-                      console.log('🔄 Refresh - Gas Price State Updated:', {
-                        slow: { gwei: slowGasPrice, usd: slowGasUSD },
-                        standard: { gwei: standardGasPrice, usd: standardGasUSD },
-                        fast: { gwei: fastGasPrice, usd: fastGasUSD }
-                      });
-                    } else {
-                      console.warn('🔄 Refresh - Alchemy Gas API Error - Invalid response. Gas prices not available.');
-                      console.error('🔄 Refresh - Alchemy Gas API Error - Invalid Response:', gasData);
-                      
-                      // Set gas prices to null to show "Not Available"
-                      setGasPrice({
-                        gwei: null,
-                        usd: null
-                      });
-                      setLastUpdated(new Date());
-                      
-                      console.log('❌ Refresh - Gas prices not available due to API error');
-                    }
-                  } else {
-                    console.error('🔄 Refresh - Gas API Request Failed:', gasResponse.status, gasResponse.statusText);
-                    
-                    // Set gas prices to null to show "Not Available"
-                    setGasPrice({
-                      gwei: null,
-                      usd: null
-                    });
-                    setLastUpdated(new Date());
-                  }
-                } catch (error) {
-                  console.warn('Failed to refresh gas price:', error);
-                } finally {
-                  setIsRefreshingGas(false);
-                }
-              }}
-              disabled={isRefreshingGas}
-              className="opacity-0 group-hover:opacity-100 transition-opacity p-2 text-gray-400 hover:text-gray-600 disabled:opacity-50 rounded-lg hover:bg-gray-100"
-              title="Refresh gas price"
-            >
-              {isRefreshingGas ? (
-                <svg className="w-5 h-5 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                </svg>
-              ) : (
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                </svg>
-              )}
-            </button>
-          </div>
-          
-          {/* Combined Network Dashboard Card */}
-          <div className="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden">
-            {/* Header */}
-            <div className="bg-gradient-to-r from-blue-600 to-purple-600 px-6 py-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center">
-                  <div className="w-3 h-3 bg-green-400 rounded-full mr-3 animate-pulse"></div>
-                  <h3 className="text-lg font-bold text-white">Base Network Dashboard</h3>
-                </div>
-                <div className="text-white text-sm opacity-90">
+              <div className="flex items-center">
+                <div className="text-white text-sm opacity-90 mr-3">
                   Live Data
                 </div>
+                <button
+                  onClick={async () => {
+                    if (isRefreshingGas) return;
+                    
+                    setIsRefreshingGas(true);
+                    
+                    try {
+                      console.log('🔄 Refresh - Using current ETH price:', ethPrice);
+                      console.log('🔄 Refresh - Attempting to fetch gas prices from Alchemy for Base network...');
+                      
+                      const gasResponse = await fetch(`${API_CONFIG.ALCHEMY_API_URL}/${API_CONFIG.ALCHEMY_API_KEY}`, {
+                        method: 'POST',
+                        headers: {
+                          'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                          jsonrpc: '2.0',
+                          id: 1,
+                          method: 'eth_gasPrice',
+                          params: []
+                        })
+                      });
+                      
+                      console.log('🔄 Refresh - Gas API Response Status:', gasResponse.status, gasResponse.statusText);
+                      
+                      if (gasResponse.ok) {
+                        const gasData = await gasResponse.json();
+                        console.log('🔄 Refresh - Raw Gas API Response:', gasData);
+                        
+                        if (gasData.result) {
+                          console.log('🔄 Refresh - Alchemy Gas API Success - Raw Result:', gasData.result);
+                          
+                          // Alchemy returns gas price in hex format, convert to decimal
+                          const gasPriceHex = gasData.result;
+                          const gasPriceWei = parseInt(gasPriceHex, 16);
+                          const gasPriceGwei = gasPriceWei / 1e9; // Convert from Wei to Gwei
+                          
+                          console.log('🔄 Refresh - Alchemy Gas Price Conversion:', {
+                            hex: gasPriceHex,
+                            wei: gasPriceWei,
+                            gwei: gasPriceGwei
+                          });
+                          
+                          // Use the same gas price for all tiers (Alchemy provides current gas price)
+                          const slowGasPrice = gasPriceGwei * 0.8; // 20% lower for slow
+                          const standardGasPrice = gasPriceGwei; // Current gas price for standard
+                          const fastGasPrice = gasPriceGwei * 1.2; // 20% higher for fast
+                          
+                          console.log('🔄 Refresh - Parsed Gas Prices (Gwei):', {
+                            slow: slowGasPrice,
+                            standard: standardGasPrice,
+                            fast: fastGasPrice
+                          });
+                          
+                          // Calculate USD costs for each gas price (assuming 21,000 gas for standard transaction)
+                          // Convert Gwei to USD: (gwei * 1e-9) * ethPrice * gasLimit
+                          const slowGasUSD = (slowGasPrice * 1e-9 * ethPrice * 21000);
+                          const standardGasUSD = (standardGasPrice * 1e-9 * ethPrice * 21000);
+                          const fastGasUSD = (fastGasPrice * 1e-9 * ethPrice * 21000);
+                          
+                          console.log('🔄 Refresh - Calculated USD Costs:', {
+                            slow: slowGasUSD,
+                            standard: standardGasUSD,
+                            fast: fastGasUSD,
+                            ethPrice: ethPrice,
+                            gasLimit: 21000
+                          });
+                          
+                          setGasPrice({
+                            gwei: standardGasPrice,
+                            usd: standardGasUSD
+                          });
+                          setLastUpdated(new Date());
+                          
+                          console.log('🔄 Refresh - Gas Price State Updated:', {
+                            slow: { gwei: slowGasPrice, usd: slowGasUSD },
+                            standard: { gwei: standardGasPrice, usd: standardGasUSD },
+                            fast: { gwei: fastGasPrice, usd: fastGasUSD }
+                          });
+                        } else {
+                          console.warn('🔄 Refresh - Alchemy Gas API Error - Invalid response. Gas prices not available.');
+                          console.error('🔄 Refresh - Alchemy Gas API Error - Invalid Response:', gasData);
+                          
+                          // Set gas prices to null to show "Not Available"
+                          setGasPrice({
+                            gwei: null,
+                            usd: null
+                          });
+                          setLastUpdated(new Date());
+                          
+                          console.log('❌ Refresh - Gas prices not available due to API error');
+                        }
+                      } else {
+                        console.error('🔄 Refresh - Gas API Request Failed:', gasResponse.status, gasResponse.statusText);
+                        
+                        // Set gas prices to null to show "Not Available"
+                        setGasPrice({
+                          gwei: null,
+                          usd: null
+                        });
+                        setLastUpdated(new Date());
+                      }
+                    } catch (error) {
+                      console.warn('Failed to refresh gas price:', error);
+                    } finally {
+                      setIsRefreshingGas(false);
+                    }
+                  }}
+                  disabled={isRefreshingGas}
+                  className="opacity-0 group-hover:opacity-100 transition-opacity p-2 text-white hover:text-gray-200 disabled:opacity-50 rounded-lg hover:bg-white hover:bg-opacity-20"
+                  title="Refresh gas price"
+                >
+                  {isRefreshingGas ? (
+                    <svg className="w-5 h-5 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                  ) : (
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                  )}
+                </button>
               </div>
             </div>
-            
-            {/* Content Grid */}
-            <div className="p-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                
-                {/* ETH Price Section */}
-                <div className="space-y-3">
-                  <div className="flex items-center mb-2">
-                    <div className="w-2 h-2 bg-blue-500 rounded-full mr-2"></div>
-                    <span className="text-sm font-semibold text-gray-700">ETH Price</span>
-                  </div>
-                  <div className="bg-blue-50 rounded-lg p-3">
-                    <div className="text-2xl font-bold text-blue-600">${ethPrice.toFixed(2)}</div>
-                    <div className="text-xs text-gray-500 mt-1">CoinGecko API</div>
-                  </div>
+          </div>
+          
+          {/* Content Grid */}
+          <div className="p-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              
+              {/* Network Info Section */}
+              <div className="w-full h-32">
+                <div className="flex items-center mb-2">
+                  <div className="w-2 h-2 bg-green-500 rounded-full mr-2"></div>
+                  <span className="text-sm font-semibold text-gray-700">Network</span>
                 </div>
-                
-                {/* Gas Price Section */}
-                <div className="space-y-3">
-                  <div className="flex items-center mb-2">
-                    <div className="w-2 h-2 bg-orange-500 rounded-full mr-2 animate-pulse"></div>
-                    <span className="text-sm font-semibold text-gray-700">Gas Price</span>
-                  </div>
-                  <div className="bg-gradient-to-br from-orange-50 to-yellow-50 rounded-lg p-3 border border-orange-200">
-                    <div className="text-2xl font-bold text-gray-900">
-                      {gasPrice.gwei !== null ? `${gasPrice.gwei.toFixed(3)} Gwei` : 'Not Available'}
-                    </div>
-                    <div className="text-sm text-gray-600 mt-1">
-                      {gasPrice.usd !== null ? `$${gasPrice.usd.toFixed(2)} for 21k gas` : 'Not Available'}
-                    </div>
-                    <div className="text-xs text-gray-500 mt-1">Alchemy API</div>
-                  </div>
+                <div className="bg-green-50 rounded-lg p-3 h-24 flex flex-col justify-center">
+                  <div className="text-xl font-bold text-green-600">Base</div>
+                  <div className="text-sm text-gray-600">Chain ID: 8453</div>
                 </div>
-                
-                {/* Network Info Section */}
-                <div className="space-y-3">
-                  <div className="flex items-center mb-2">
-                    <div className="w-2 h-2 bg-green-500 rounded-full mr-2"></div>
-                    <span className="text-sm font-semibold text-gray-700">Network</span>
-                  </div>
-                  <div className="bg-green-50 rounded-lg p-3">
-                    <div className="text-lg font-bold text-green-600">Base</div>
-                    <div className="text-sm text-gray-600">Chain ID: 8453</div>
-                    <div className="text-xs text-gray-500 mt-1">PoS • ~2s blocks</div>
-                  </div>
+              </div>
+              
+              {/* ETH Price Section */}
+              <div className="w-full h-32">
+                <div className="flex items-center mb-2">
+                  <div className="w-2 h-2 bg-blue-500 rounded-full mr-2"></div>
+                  <span className="text-sm font-semibold text-gray-700">ETH Price</span>
                 </div>
-                
-                {/* Transaction Stats Section */}
-                <div className="space-y-3">
-                  <div className="flex items-center mb-2">
-                    <div className="w-2 h-2 bg-purple-500 rounded-full mr-2"></div>
-                    <span className="text-sm font-semibold text-gray-700">Transactions</span>
+                <div className="bg-blue-50 rounded-lg p-3 h-24 flex flex-col justify-center">
+                  <div className="text-2xl font-bold text-blue-600">${ethPrice.toFixed(2)}</div>
+                </div>
+              </div>
+              
+              {/* Gas Price Section */}
+              <div className="w-full h-32">
+                <div className="flex items-center mb-2">
+                  <div className="w-2 h-2 bg-orange-500 rounded-full mr-2 animate-pulse"></div>
+                  <span className="text-sm font-semibold text-gray-700">Gas Price</span>
+                </div>
+                <div className="bg-gradient-to-br from-orange-50 to-yellow-50 rounded-lg p-3 border border-orange-200 h-24 flex flex-col justify-center">
+                  <div className="text-2xl font-bold text-gray-900">
+                    {gasPrice.gwei !== null ? `${gasPrice.gwei.toFixed(3)} Gwei` : 'Not Available'}
                   </div>
-                  <div className="bg-purple-50 rounded-lg p-3">
-                    <div className="grid grid-cols-2 gap-2 text-xs">
-                      <div className="text-center">
-                        <div className="font-bold text-blue-600">{stats.total}</div>
-                        <div className="text-gray-500">Total</div>
-                      </div>
-                      <div className="text-center">
-                        <div className="font-bold text-green-600">{stats.incoming}</div>
-                        <div className="text-gray-500">In</div>
-                      </div>
-                      <div className="text-center">
-                        <div className="font-bold text-red-600">{stats.outgoing}</div>
-                        <div className="text-gray-500">Out</div>
-                      </div>
-                                             <div className="text-center">
-                         <div className="font-bold text-purple-600">{stats.contracts}</div>
-                         <div className="text-gray-500">Contracts</div>
-                       </div>
-                    </div>
+                  <div className="text-sm text-gray-600 mt-1">
+                    {gasPrice.usd !== null ? `$${gasPrice.usd.toFixed(2)}` : ''}
                   </div>
                 </div>
               </div>
               
-              {/* Footer */}
-              <div className="mt-6 pt-4 border-t border-gray-200">
-                <div className="flex items-center justify-between text-xs text-gray-500">
-                  <span>Last updated: {lastUpdated.toLocaleTimeString()}</span>
-                  <span>Data sources: CoinGecko • Alchemy • Etherscan V2</span>
+              {/* Transaction Stats Section */}
+              <div className="w-full h-32">
+                <div className="flex items-center mb-2">
+                  <div className="w-2 h-2 bg-purple-500 rounded-full mr-2"></div>
+                  <span className="text-sm font-semibold text-gray-700">Transactions</span>
+                </div>
+                <div className="bg-purple-50 rounded-lg p-3 h-24 flex items-center justify-center">
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div className="text-center">
+                      <div className="font-bold text-blue-600 text-lg">{stats.total}</div>
+                      <div className="text-gray-500">Total</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="font-bold text-green-600 text-lg">{stats.incoming}</div>
+                      <div className="text-gray-500">In</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="font-bold text-red-600 text-lg">{stats.outgoing}</div>
+                      <div className="text-gray-500">Out</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="font-bold text-purple-600 text-lg">{stats.contracts}</div>
+                      <div className="text-gray-500">Contracts</div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-          
-          <div className="mt-4 pt-4 border-t border-gray-200">
-            <p className="text-xs text-gray-400">
-              Last updated: {lastUpdated.toLocaleTimeString()} | ETH Price: CoinGecko API | Gas Prices: Alchemy Base Network API
-            </p>
+            
+            {/* Footer */}
+            <div className="mt-6 pt-4 border-t border-gray-200">
+              <div className="flex items-center justify-between text-xs text-gray-500">
+                <span>Last updated: {lastUpdated.toLocaleTimeString()}</span>
+                <span>Data sources: CoinGecko • Alchemy • Etherscan V2</span>
+              </div>
+            </div>
           </div>
         </div>
 
 
 
         {/* Filters */}
-        <div className="bg-white rounded-lg shadow mb-8 p-6">
-          <div className="flex flex-col sm:flex-row gap-4">
-            {/* Warning for filtered out transactions */}
+        <div className="bg-white rounded-lg shadow mb-6 p-4">
+          <div className="flex flex-col gap-4">
+            {/* Compact Warning for filtered out transactions */}
             {filter === 'filtered-out' && (
-              <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg">
-                <div className="flex items-center">
-                  <div className="flex-shrink-0">
-                    <svg className="h-5 w-5 text-red-400" viewBox="0 0 20 20" fill="currentColor">
-                      <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
-                    </svg>
-                  </div>
-                  <div className="ml-3">
-                    <h3 className="text-sm font-medium text-red-800">
-                      Suspicious Transactions
-                    </h3>
-                    <div className="mt-2 text-sm text-red-700">
-                      <p>
-                        These transactions were filtered out due to suspicious characteristics such as:
-                      </p>
-                      <ul className="list-disc list-inside mt-1 ml-4">
-                        <li>Unrealistically large values</li>
-                        <li>Suspicious token symbols</li>
-                        <li>Scam-related comments or addresses</li>
-                      </ul>
-                    </div>
-                  </div>
+              <div className="flex items-center p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                <div className="flex-shrink-0">
+                  <svg className="h-4 w-4 text-amber-500" viewBox="0 0 20 20" fill="currentColor">
+                    <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                  </svg>
+                </div>
+                <div className="ml-3 flex-1">
+                  <p className="text-sm text-amber-800">
+                    <span className="font-medium">Suspicious transactions filtered out:</span> Large values, suspicious tokens, or scam indicators
+                  </p>
                 </div>
               </div>
             )}
