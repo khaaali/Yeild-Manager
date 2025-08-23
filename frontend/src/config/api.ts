@@ -2,7 +2,7 @@
 export const API_CONFIG = {
   // Etherscan V2 API Configuration (Updated for V2)
   // Get your free API key from: https://etherscan.io/apis
-  ETHERSCAN_API_KEY: 'JHMAJ4SPYRY9RG4RYY1NXU3UU7Y8H2ZC54', // User's actual API key
+  ETHERSCAN_API_KEY: import.meta.env.VITE_ETHERSCAN_API_KEY || '',
 
   // Etherscan V2 API Endpoints (Base network = chainId 8453)
   ETHERSCAN_V2_API_URL: 'https://api.etherscan.io/v2/api',
@@ -10,7 +10,7 @@ export const API_CONFIG = {
   
   // Alchemy API Configuration (Fallback)
   // Get your free API key from: https://www.alchemy.com/
-  ALCHEMY_API_KEY: '3WCLnUp7kHp_WoCO5GAYS', // User's Alchemy API key
+  ALCHEMY_API_KEY: import.meta.env.VITE_ALCHEMY_API_KEY || '',
   ALCHEMY_API_URL: 'https://base-mainnet.g.alchemy.com/v2',
 };
 

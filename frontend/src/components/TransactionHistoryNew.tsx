@@ -113,6 +113,7 @@ export const TransactionHistoryNew: React.FC<TransactionHistoryNewProps> = ({ on
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date()); // Last update time
   const [isRefreshingGas, setIsRefreshingGas] = useState(false); // Gas price refresh loading state
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const notificationShownRef = useRef(false);
   const [stats, setStats] = useState({
     total: 0,
     filtered: 0,
@@ -754,7 +755,11 @@ export const TransactionHistoryNew: React.FC<TransactionHistoryNewProps> = ({ on
           : baseMessage;
       }
       
-      onNotification(notificationType, message);
+      // Prevent duplicate notifications
+      if (!notificationShownRef.current) {
+        onNotification(notificationType, message);
+        notificationShownRef.current = true;
+      }
 
     } catch (error) {
       onNotification('error', 'Failed to fetch transactions. Please try again.');
@@ -766,6 +771,7 @@ export const TransactionHistoryNew: React.FC<TransactionHistoryNewProps> = ({ on
   // Fetch transactions when address changes
   useEffect(() => {
     if (address) {
+      notificationShownRef.current = false; // Reset notification flag
       fetchTransactions();
     }
   }, [address]);

@@ -78,3 +78,6 @@ jspm_packages/
 # Temporary folders
 tmp/
 temp/
+
+# Frontend environment variables
+frontend/.env
